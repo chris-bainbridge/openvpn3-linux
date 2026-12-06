@@ -296,13 +296,30 @@ if __name__ == "__main__":
     # follow the well-known name: otherwise every call and every
     # SessionManagerEvent signal stays bound to the instance that was
     # running at startup.
-    sessmgr = openvpn3.SessionManager(bus, follow_name_owner_changes=True)
-    mgrwatcher = SessionManagerWatcher(sessmgr)
+    #
+    # If the session manager cannot be reached at all (it could not be
+    # activated, or does not answer), this helper has nothing to do: say so
+    # and exit cleanly instead of dying with an unhandled exception.
+    try:
+        sessmgr = openvpn3.SessionManager(bus, follow_name_owner_changes=True)
+        mgrwatcher = SessionManagerWatcher(sessmgr)
+        sessions = sessmgr.FetchAvailableSessions()
+    except (RuntimeError, dbus.exceptions.DBusException) as exc:
+        print('openvpn3-desktop-session-watcher: not starting: {}'.format(exc),
+              file=sys.stderr)
+        sys.exit(0)
 
-    # Register existing running sessions
-    for session in sessmgr.FetchAvailableSessions():
-        mgrwatcher.Register(session.GetPath())
-        mgrwatcher.CheckStatus(session.GetPath())
+    # Register existing running sessions.  A session can disappear between
+    # being listed and being registered, or refuse access to one of its
+    # properties; skip it rather than giving up on all the others.
+    for session in sessions:
+        path = session.GetPath()
+        try:
+            mgrwatcher.Register(path)
+            mgrwatcher.CheckStatus(path)
+        except (RuntimeError, dbus.exceptions.DBusException) as exc:
+            print('Skipping VPN session {}: {}'.format(path, exc),
+                  file=sys.stderr)
 
     # Start the main process
     try:
