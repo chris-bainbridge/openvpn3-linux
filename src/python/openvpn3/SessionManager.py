@@ -518,13 +518,23 @@ class SessionManager(object):
     #  Initialize the SessionManager object
     #
     #  @param  dbuscon   D-Bus connection object to use
+    #  @param  follow_name_owner_changes
+    #                    If True, address the well-known service name
+    #                    instead of the unique name of the session manager
+    #                    instance running right now.  Long-running clients
+    #                    need this: the session manager exits when it has
+    #                    been idle for a while and is re-activated on
+    #                    demand, and a proxy bound to the old unique name
+    #                    can neither call it nor receive its signals after
+    #                    that.  Requires a D-Bus main loop.
     #
-    def __init__(self, dbuscon):
+    def __init__(self, dbuscon, follow_name_owner_changes=False):
         self.__dbuscon = dbuscon
 
         # Retrieve the main sessoin manager object
         self.__manager_object = dbuscon.get_object('net.openvpn.v3.sessions',
-                                                   '/net/openvpn/v3/sessions')
+                                                   '/net/openvpn/v3/sessions',
+                                                   follow_name_owner_changes=follow_name_owner_changes)
 
         # Retrieve access to the session interface in the object
         self.__manager_intf = dbus.Interface(self.__manager_object,

@@ -289,8 +289,14 @@ if __name__ == "__main__":
     bus = dbus.SystemBus(mainloop=dbusloop)
 
     # Connect to the session manager, setup a session manager wathcer
-    # which will listen to global events from this manager
-    sessmgr = openvpn3.SessionManager(bus)
+    # which will listen to global events from this manager.
+    #
+    # The session manager exits after a few idle minutes and is activated
+    # again on demand.  This helper runs for the whole login session, so
+    # follow the well-known name: otherwise every call and every
+    # SessionManagerEvent signal stays bound to the instance that was
+    # running at startup.
+    sessmgr = openvpn3.SessionManager(bus, follow_name_owner_changes=True)
     mgrwatcher = SessionManagerWatcher(sessmgr)
 
     # Register existing running sessions
